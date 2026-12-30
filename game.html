@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tambola Game</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 640px;
+            margin: 40px auto;
+            padding: 0 16px;
+            text-align: center;
+        }
+
+        #current-number {
+            font-size: 4rem;
+            margin: 24px 0;
+        }
+
+        #number-board {
+            display: grid;
+            grid-template-columns: repeat(10, minmax(0, 1fr));
+            gap: 6px;
+            margin-top: 24px;
+        }
+
+        #number-board div {
+            padding: 10px 0;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            background-color: white;
+        }
+
+        #number-board .drawn {
+            background-color: #87b3fa;
+        }
+
+        .controls {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+
+        .controls button,
+        .controls select {
+            padding: 12px 24px;
+            font-size: 1.2rem;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+    <h1>Tambola Game</h1>
+    <p id="current-number" aria-live="polite">Ready?</p>
+    <p id="draw-count">0 of 90 numbers drawn</p>
+    <div class="controls">
+        <button id="draw-button" type="button">Draw a number</button>
+        <button id="auto-draw-button" type="button">Start auto draw</button>
+        <label for="draw-interval">Every</label>
+        <select id="draw-interval">
+            <option value="5">5 seconds</option>
+            <option value="10">10 seconds</option>
+        </select>
+    </div>
+    <div id="number-board" role="grid" aria-label="Tambola numbers 1 to 90"></div>
+
+    <script>
+        const numbers = Array.from({ length: 90 }, (_, index) => index + 1);
+        const drawButton = document.querySelector("#draw-button");
+        const autoDrawButton = document.querySelector("#auto-draw-button");
+        const drawInterval = document.querySelector("#draw-interval");
+        const currentNumber = document.querySelector("#current-number");
+        const drawCount = document.querySelector("#draw-count");
+        const numberBoard = document.querySelector("#number-board");
+        const digitWords = [
+            "Zero", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"
+        ];
+        let autoDrawTimer = null;
+
+        numbers.forEach((number) => {
+            const numberBox = document.createElement("div");
+            numberBox.id = `number-${number}`;
+            numberBox.setAttribute("role", "gridcell");
+            numberBox.textContent = number;
+            numberBoard.append(numberBox);
+        });
+
+        // Shuffle once so every number from 1 to 90 is drawn exactly once.
+        for (let i = numbers.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [numbers[i], numbers[j]] = [numbers[j], numbers[i]];
+        }
+
+        let nextNumberIndex = 0;
+
+        function speakNumber(number) {
+            if (!("speechSynthesis" in window)) {
+                return;
+            }
+
+            const digitByDigit = String(number)
+                .split("")
+                .map((digit) => digitWords[Number(digit)])
+                .join(" ");
+            const tensWords = [
+                "", "", "Twenty", "Thirty", "Forty", "Fifty", "Sixty", "Seventy", "Eighty", "Ninety"
+            ];
+            const teenWords = [
+                "Ten", "Eleven", "Twelve", "Thirteen", "Fourteen",
+                "Fifteen", "Sixteen", "Seventeen", "Eighteen", "Nineteen"
+            ];
+            let numberInWords;
+
+            if (number < 10) {
+                numberInWords = digitWords[number];
+            } else if (number < 20) {
+                numberInWords = teenWords[number - 10];
+            } else {
+                const tens = Math.floor(number / 10);
+                const ones = number % 10;
+                numberInWords = tensWords[tens] + (ones ? ` ${digitWords[ones]}` : "");
+            }
+
+            window.speechSynthesis.cancel();
+            window.speechSynthesis.speak(
+                new SpeechSynthesisUtterance(`${digitByDigit}, ${numberInWords}`)
+            );
+        }
+
+        function stopAutoDraw() {
+            if (autoDrawTimer !== null) {
+                window.clearInterval(autoDrawTimer);
+                autoDrawTimer = null;
+            }
+            autoDrawButton.textContent = "Start auto draw";
+        }
+
+        function drawNumber() {
+            if (nextNumberIndex >= numbers.length) {
+                return;
+            }
+
+            const number = numbers[nextNumberIndex];
+            nextNumberIndex++;
+
+            currentNumber.textContent = number;
+            drawCount.textContent = `${nextNumberIndex} of 90 numbers drawn`;
+            document.querySelector(`#number-${number}`).classList.add("drawn");
+            speakNumber(number);
+
+            if (nextNumberIndex === numbers.length) {
+                drawButton.disabled = true;
+                drawButton.textContent = "All numbers drawn";
+                autoDrawButton.disabled = true;
+                stopAutoDraw();
+                drawCount.textContent = "90 of 90 numbers drawn. Returning to index.html in 10 seconds.";
+                window.setTimeout(() => {
+                    window.location.href = "index.html";
+                }, 10000);
+            }
+        }
+
+        function startAutoDraw() {
+            autoDrawButton.textContent = "Stop auto draw";
+            autoDrawTimer = window.setInterval(drawNumber, Number(drawInterval.value) * 1000);
+        }
+
+        drawButton.addEventListener("click", drawNumber);
+
+        autoDrawButton.addEventListener("click", () => {
+            if (autoDrawTimer !== null) {
+                stopAutoDraw();
+            } else {
+                startAutoDraw();
+            }
+        });
+
+        drawInterval.addEventListener("change", () => {
+            if (autoDrawTimer !== null) {
+                window.clearInterval(autoDrawTimer);
+                autoDrawTimer = null;
+                startAutoDraw();
+            }
+        });
+    </script>
+</body>
+</html>
